@@ -1,6 +1,7 @@
 # flats-automation — rent reconciliation and tenant-request handling
 #### Video Demo: <URL HERE>
 #### Description:
+Built 5–27 November 2026 alongside weeks 6–9 of CS50x; the git log shows the steps.
 
 Rent reconciliation, monthly owner report and tenant-request handling for a
 16-unit residential portfolio in Karlsruhe (two buildings plus 17 garages).
