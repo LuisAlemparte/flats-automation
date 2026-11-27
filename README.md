@@ -1,5 +1,5 @@
 # flats-automation — rent reconciliation and tenant-request handling
-#### Video Demo: <URL HERE>
+#### Video Demo: https://youtu.be/Ur0qJ3qL118
 #### Description:
 Built 5–27 November 2026 alongside weeks 6–9 of CS50x; the git log shows the steps.
 
