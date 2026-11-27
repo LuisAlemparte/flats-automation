@@ -1,3 +1,6 @@
+# Built by Luis Alemparte with Claude (Anthropic) as a pair-programming assistant:
+# it explained concepts, reviewed my code, and wrote some mechanical refactors
+# which I then went through line by line. The design, data rules and tests are mine.
 import csv
 import os
 import re

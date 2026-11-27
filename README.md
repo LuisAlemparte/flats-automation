@@ -1,4 +1,6 @@
-# flats-automation
+# flats-automation — rent reconciliation and tenant-request handling
+#### Video Demo: <URL HERE>
+#### Description:
 
 Rent reconciliation, monthly owner report and tenant-request handling for a
 16-unit residential portfolio in Karlsruhe (two buildings plus 17 garages).
@@ -41,6 +43,31 @@ took an afternoon with paper statements. The owner's own sheet had wrong rents f
   rent per tenant per month with status (one query, verified row-for-row against `rent_check.py`),
   lateness history per tenant, open tickets by category
 - New questions are a query, not a script: "who has paid late more than once since August?" is five lines
+
+## Files
+
+- **`rent_check.py`** — the core. Loads `data/tenants.csv`, parses the MT940 export, matches transfers to tenants by IBAN, computes status and lateness per tenant per month, carries credit forward, and writes the monthly CSV and German report. Split into functions (`load_tenants`, `parse_mt940`, `classify_transfers`, `check_months`, `write_report`) so each step can be tested on its own.
+- **`test_rent_check.py`** — 8 asserts against `classify_transfers` with invented tenants and transfers: rent counted, missing payer, payment day, non-rent transfer separated, amount tolerance, month assignment, negatives ignored. Run before every change to the matching rules.
+- **`classify_emails.py`** — tenant-request handling: `inbox` classifies new emails into tickets with Claude Haiku, `close`/`reply` manage them, `reply` drafts an answer in the owner's voice with Claude Sonnet, no argument runs the 30-email eval.
+- **`build_db.py`** — rebuilds `data/flats.db` (SQLite: `tenants`, `transactions`, `tickets`) from the CSVs and the bank export, so the same data can be queried in SQL.
+- **`queries.sql`** — the owner's questions as plain SQL: rent check for a month as one CTE (verified row-for-row against the Python), lateness history per tenant, open tickets by category.
+- **`run.py`** — the one command for the whole month: rebuilds the database, runs the rent check, processes the inbox, converts the newest report to HTML and PDF via headless Chrome. Prints "Fertig in X s" (about 6 s).
+- **`run.command`** — a five-line shell wrapper so the owner can double-click `run.py` in Finder; keeps the window open to read the result.
+- **`ANLEITUNG.md`** — the owner's five-step guide in German: export MT940 from Sparkasse online banking, save it as `data/umsaetze.txt`, double-click `run.command`, read the PDF, add new tenant emails to `data/inbox.csv`.
+- **`SPEC.md`** — the plan for the whole property-operations system: rent reconciliation (done), repair and request tracker, dashboard, and what stays private.
+- **`iban_list.py`** — the first script, written before `rent_check.py`: lists which IBANs paid how much. Kept because it is what showed that matching by IBAN rather than by name was the right idea.
+- **`data/contracts/README.md`** — the two rental contract templates summarised with clause references, so a tenant letter can cite the right paragraph.
+- **`data/emails_labelled.csv`** — 30 synthetic, hand-labelled tenant emails for the eval. The only data file in the repo; real tenant, bank and contract data are gitignored.
+
+## Design choices
+
+- **Match by IBAN, not name.** Payer names include partners, relatives and one different surname; bank text is inconsistent. The IBAN is the one stable identifier. Cost: a change of payer account is a new row in `tenants.csv` with its own `valid_from`.
+- **Versioned expectations instead of editing in place.** A rent change is a new row; the latest `valid_from` at or before the month wins. The history of what was expected when is never lost.
+- **Credit carry-forward.** Without it a tenant who pays two months at once shows OVERPAID then MISSING — two false alarms. With it, the overpayment sits as credit and is consumed next month.
+- **Python first, then the same logic in SQL.** The Python script produced the numbers; `queries.sql` reproduces them. Agreeing row-for-row is the check that both are right, and new questions become a query instead of a script.
+- **Tests on invented data.** Real tenants are private, so the test file uses made-up IBANs and amounts. The tests exist because a refactor into functions once broke the parser silently.
+- **A labelled set for the classifier, an owner review loop for the drafter.** Classification has a right answer, so 30 labelled emails and a score. Free-text replies don't, so the owner reads the drafts and his corrections become persona rules.
+- **Nothing is sent automatically.** Every draft is a file for the owner to approve. The system prepares; the owner decides.
 
 ## Results
 - Sep–Oct 2026: 28/28 payers matched. 9 anomalies flagged on the first run; after
@@ -88,14 +115,3 @@ Runs aren't deterministic; a score is a snapshot.
 
 Needs `ANTHROPIC_API_KEY` in `.env`. Real tenant and bank data are gitignored;
 `data/emails_labelled.csv` is synthetic.
-## Thu 12 Nov — Week 7 (SQL)
-- Psets: songs 8/8, movies 14/14, fiftyville 3/3 (Bruce, New York City, Robin), all before 13:30
-- SELECT/WHERE/ORDER BY/LIMIT, COUNT/AVG/SUM, LIKE '%x%', nested SELECT ... IN (...), JOIN ... ON, DISTINCT
-- Two prompts: $ = shell, sqlite> = database. .schema/.tables/.quit only inside; cat file | sqlite3 db from outside
-- Flats: build_db.py → flats.db (tenants, transactions, tickets). Rent check as one query with WITH (CTE), LEFT JOIN, COALESCE, CASE WHEN; matches rent_check.py row for row
-- Lateness query: SUBSTR to cut the day out of a date, HAVING for grouped rows. Found Kaya S.O. pays 100 every 2 months for garage 5, sheet says 45 for garage 3
-## Fri 13 Nov
-- rent_check: tenants keyed by (house, flat, tenant) so a payer-account switch (Fornasier → Daniele Spagnuolo) is one row per period; dict.fromkeys to dedupe names; credit carried forward per IBAN (Hirmer 47/month, Kaya S.O. 100)
-- Bank data corrected the sheet again: garages 7/10 swapped, 50 vs 55; Kaya garage 3 is the tenant, Kaya S.O. is garage 5
-- Owner review round 2: persona rules from his words (no firm/deadline, "Ich schaue es mir an", 2–5 sentences, Vorbehalt not commented)
-- Lesson: a paste that lands one indent too deep runs without error and silently prints only in one branch

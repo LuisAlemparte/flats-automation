@@ -1,3 +1,6 @@
+# Built by Luis Alemparte with Claude (Anthropic) as a pair-programming assistant:
+# it explained concepts, reviewed my code, and wrote some mechanical refactors
+# which I then went through line by line. The design, data rules and tests are mine.
 from rent_check import classify_transfers
 
 # Invented tenants: iban -> list of rows (same shape as tenants.csv rows)
